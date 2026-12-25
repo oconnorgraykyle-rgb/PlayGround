@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Tenfold — A Tiny Civilization</title>
+  <style>
+    :root {
+      --ink:#17221c; --paper:#f1ecd8; --gold:#d7a84b; --green:#426d4d;
+      --red:#a94c42; --blue:#54758a; --line:#c9bea1;
+    }
+    * { box-sizing:border-box; }
+    body {
+      margin:0; min-height:100vh; color:var(--ink);
+      background:#d9d1b8;
+      font-family:Georgia, "Times New Roman", serif;
+      overflow-x:hidden;
+    }
+    body:before {
+      content:""; position:fixed; inset:0; pointer-events:none;
+      background-image:radial-gradient(rgba(50,60,45,.08) .7px, transparent .7px);
+      background-size:5px 5px; opacity:.5;
+    }
+    button { font:inherit; }
+    .app { min-height:100vh; display:grid; grid-template-columns:300px minmax(420px,760px) 300px; justify-content:center; }
+    .panel { background:rgba(241,236,216,.92); border-right:1px solid var(--line); padding:22px 20px; position:relative; z-index:2; }
+    .panel.right { border-right:0; border-left:1px solid var(--line); }
+    .brand { display:flex; align-items:center; gap:12px; padding-bottom:18px; border-bottom:1px solid var(--line); }
+    .seal { width:44px;height:44px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font-weight:bold;font-size:20px;background:var(--gold);box-shadow:inset 0 0 0 4px var(--paper); }
+    h1 { margin:0;font-size:25px;line-height:.9;letter-spacing:.5px; }
+    .subtitle { margin:5px 0 0;font-size:11px;text-transform:uppercase;letter-spacing:2px;color:#68705f; }
+    .turn-box { margin:20px 0 14px;display:flex;justify-content:space-between;align-items:end; }
+    .eyebrow { text-transform:uppercase;letter-spacing:2px;font-size:10px;color:#777a69; }
+    .turn-num { font-size:36px;line-height:1; }
+    .resources { display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 18px; }
+    .resource { border:1px solid var(--line);background:rgba(255,255,255,.35);padding:9px 10px; }
+    .resource b { display:block;font-size:20px;line-height:1.1; }
+    .resource span { font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#777a69; }
+    .section-title { margin:17px 0 9px;text-transform:uppercase;letter-spacing:2px;font-size:10px;color:#777a69; }
+    .settlement-list { display:flex;flex-direction:column;gap:7px; }
+    .settlement { width:100%;border:1px solid var(--line);background:transparent;padding:9px 10px;text-align:left;cursor:pointer;color:var(--ink);display:flex;justify-content:space-between; }
+    .settlement:hover,.settlement.active { background:#e4ddbF;border-color:#9c9272; }
+    .settlement small { color:#777a69; }
+    .stage { min-height:100vh; display:flex;flex-direction:column;align-items:center;padding:24px 28px 20px; background:rgba(210,202,175,.6); }
+    .map-head { width:min(100%,640px);display:flex;justify-content:space-between;align-items:center;margin-bottom:12px; }
+    .map-title { font-size:13px;text-transform:uppercase;letter-spacing:3px; }
+    .map-coords { font-size:11px;color:#777a69; }
+    .map-wrap { width:min(100%,640px);aspect-ratio:1;position:relative;padding:16px;border:1px solid #a79c7c;background:#b4a985;box-shadow:0 14px 34px rgba(61,54,37,.16); }
+    .map { width:100%;height:100%;display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(10,1fr);border:1px solid #8e855f; }
+    .tile { position:relative;border:0;border-right:1px solid rgba(75,91,63,.17);border-bottom:1px solid rgba(75,91,63,.17);padding:0;cursor:pointer;overflow:hidden; }
+    .tile:nth-child(10n) { border-right:0; }.tile:nth-last-child(-n+10){border-bottom:0}
+    .tile.plains { background:#9fae70; }.tile.forest { background:#718b62; }.tile.hills { background:#aaa475; }
+    .tile.water { background:#86a6a2;cursor:default; }.tile.fertile { background:#b2b76f; }
+    .tile.forest:after { content:"";position:absolute;left:50%;top:52%;width:32%;height:48%;transform:translate(-50%,-50%);background:#3f6847;clip-path:polygon(50% 0,100% 80%,66% 72%,76% 100%,24% 100%,34% 72%,0 80%); }
+    .tile.hills:after { content:"";position:absolute;left:50%;bottom:18%;width:70%;height:42%;transform:translateX(-50%);background:#77795f;clip-path:polygon(0 100%,38% 12%,57% 48%,72% 28%,100% 100%); }
+    .tile.water:after { content:"≈";position:absolute;inset:0;text-align:center;color:rgba(255,255,255,.5);font-size:22px;line-height:50px; }
+    .tile:hover:not(.water) { box-shadow:inset 0 0 0 3px rgba(255,248,203,.7);z-index:2; }
+    .tile.selected { box-shadow:inset 0 0 0 3px #f6df9a;z-index:3; }
+    .tile.attackable { box-shadow:inset 0 0 0 3px #d65d50; }
+    .unit { position:absolute;z-index:4;width:62%;height:62%;left:19%;top:19%;border-radius:50%;display:grid;place-items:center;color:white;font-size:15px;font-weight:bold;border:2px solid rgba(255,255,255,.8);box-shadow:0 2px 5px rgba(0,0,0,.25);pointer-events:none; }
+    .unit.player { background:var(--green); }.unit.enemy { background:var(--red); }
+    .unit.settler { border-radius:4px; }.unit.worker { background:#b18b42; }
+    .city { position:absolute;z-index:5;left:50%;top:50%;width:58%;height:58%;transform:translate(-50%,-50%);background:#d5b35c;border:3px solid #6b5d38;border-radius:50% 50% 38% 38%;box-shadow:0 3px 8px rgba(0,0,0,.25);pointer-events:none; }
+    .city:before { content:"";position:absolute;width:46%;height:38%;left:-18%;bottom:-5%;background:#a58e51;border:2px solid #6b5d38;transform:skewY(-8deg); }
+    .city:after { content:"";position:absolute;width:35%;height:35%;right:-15%;bottom:-3%;background:#c2a65d;border:2px solid #6b5d38; }
+    .actions { width:min(100%,640px);display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:14px; }
+    .context { min-height:72px;border:1px solid var(--line);background:rgba(241,236,216,.8);padding:10px 12px;font-size:13px;line-height:1.45; }
+    .context strong { display:block;font-size:14px;margin-bottom:2px; }
+    .end-turn { border:0;background:var(--ink);color:var(--paper);padding:0 18px;min-width:150px;font-weight:bold;letter-spacing:1px;cursor:pointer;box-shadow:0 4px 0 #0c1510; }
+    .end-turn:hover { background:#26372d; }.end-turn:active { transform:translateY(2px);box-shadow:0 2px 0 #0c1510; }
+    .panel.right { overflow:hidden; }
+    .selected-card { border:1px solid var(--line);padding:12px;background:rgba(255,255,255,.25);min-height:130px; }
+    .selected-card h3 { margin:0 0 4px;font-size:18px; }.selected-card p { margin:5px 0;font-size:12px;color:#68705f; }
+    .orders { display:grid;gap:7px;margin-top:10px; }
+    .order { border:1px solid var(--line);background:transparent;padding:8px 10px;text-align:left;color:var(--ink);cursor:pointer;font-size:12px; }
+    .order:hover:not(:disabled) { background:#dfd8b9; }.order:disabled { opacity:.42;cursor:not-allowed; }
+    .objective { margin-top:18px;border-top:1px solid var(--line);padding-top:14px; }
+    .objective b { display:block;font-size:13px;margin:7px 0 4px; }.objective p { margin:0;font-size:12px;line-height:1.5;color:#68705f; }
+    .log { margin-top:16px;height:125px;overflow:auto;border-top:1px solid var(--line);padding-top:8px;font-size:11px;line-height:1.55;color:#68705f; }.log div { margin-bottom:5px; }
+    .toast { position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--ink);color:white;padding:10px 16px;font-size:12px;opacity:0;transition:.25s;z-index:20;pointer-events:none; }
+    .toast.show { opacity:1;transform:translate(-50%,0); }
+    .modal { display:none;position:fixed;inset:0;z-index:30;background:rgba(23,34,28,.7);place-items:center;padding:20px; }.modal.show{display:grid}
+    .modal-card { width:min(440px,100%);background:var(--paper);border:3px double var(--ink);text-align:center;padding:32px;box-shadow:0 20px 60px rgba(0,0,0,.25); }
+    .modal-card h2 { font-size:36px;margin:0 0 8px; }.modal-card p { color:#68705f; }.modal-card button { margin-top:12px;border:0;background:var(--ink);color:white;padding:12px 18px;cursor:pointer; }
+    @media(max-width:1050px){.app{grid-template-columns:220px minmax(400px,1fr)}.panel.right{display:none}.panel{padding:18px 14px}}
+    @media(max-width:720px){body{overflow:auto}.app{display:block}.panel{display:none}.stage{min-height:100vh;padding:12px 10px 16px}.map-wrap{padding:7px}.map-head{margin:2px 0 8px}.actions{grid-template-columns:1fr 118px}.end-turn{min-width:118px}.unit{font-size:11px}.mobile-top{display:flex!important}.context{min-height:66px}.tile.water:after{line-height:38px}}
+    .mobile-top { display:none;justify-content:space-between;width:100%;margin-bottom:8px;font-size:12px;border-bottom:1px solid var(--line);padding:6px 2px }.mobile-top b{font-size:16px}
+  </style>
+</head>
+<body>
+  <main class="app">
+    <aside class="panel">
+      <div class="brand"><div class="seal">X</div><div><h1>Tenfold</h1><p class="subtitle">A tiny civilization</p></div></div>
+      <div class="turn-box"><div><div class="eyebrow">Turn</div><div class="turn-num" id="turnLeft">1 / 20</div></div><div class="eyebrow" id="era">Age of Founding</div></div>
+      <div class="resources">
+        <div class="resource"><b id="food">0</b><span>Food</span></div><div class="resource"><b id="wood">0</b><span>Wood</span></div>
+        <div class="resource"><b id="stone">0</b><span>Stone</span></div><div class="resource"><b id="culture">0</b><span>Culture</span></div>
+      </div>
+      <div class="section-title">Settlements</div><div class="settlement-list" id="settlements"></div>
+    </aside>
+    <section class="stage">
+      <div class="mobile-top"><span><b id="mTurn">Turn 1</b> / 20</span><span id="mRes">Food 0 · Wood 0</span></div>
+      <div class="map-head"><span class="map-title">The Known Lands</span><span class="map-coords" id="coords">Select a tile</span></div>
+      <div class="map-wrap"><div class="map" id="map"></div></div>
+      <div class="actions"><div class="context" id="context"><strong>Welcome, Steward.</strong>Select a unit, then choose a neighboring tile to move.</div><button class="end-turn" id="endTurn">End Turn</button></div>
+    </section>
+    <aside class="panel right">
+      <div class="section-title">Selected</div><div class="selected-card" id="selectedCard"><h3>No selection</h3><p>Choose a unit or settlement.</p></div>
+      <div class="orders" id="orders"></div>
+      <div class="objective"><div class="eyebrow">Objective</div><b>Found 3 settlements</b><p>Or survive 20 turns with a prosperous realm.</p></div>
+      <div class="section-title">Chronicle</div><div class="log" id="log"></div>
+    </aside>
+  </main>
+  <div class="toast" id="toast"></div>
+  <div class="modal" id="modal"><div class="modal-card"><div class="eyebrow">Chronicle Complete</div><h2 id="modalTitle">Victory</h2><p id="modalText"></p><button id="restart">Begin Again</button></div></div>
+<script>
+(() => {
+  const S = {turn:1,max:20,selected:null,food:12,wood:8,stone:4,culture:0,cities:[[4,4]],units:[{id:'u1',type:'settler',x:4,y:4,owner:'player',acted:false},{id:'u2',type:'worker',x:3,y:5,owner:'player',acted:false},{id:'e1',type:'warrior',x:8,y:7,owner:'enemy',acted:false}],log:[]};
+  const types = ['plains','plains','plains','forest','forest','hills','fertile','plains','forest','water'];
+  const map=[];
+  for(let y=0;y<10;y++){map[y]=[];for(let x=0;x<10;x++){if((x===0&&y<3)||(x===9&&y>6)||((x===0||x===9)&&y===9)||((x+y)%17===0))map[y][x]='water';else if(y===4&&x<3)map[y][x]='fertile';else map[y][x]=types[(x*7+y*5+x*y)%types.length];}}
+  map[4][4]='plains'; map[5][3]='plains';
+  const el=id=>document.getElementById(id);
+  function addLog(t){S.log.unshift(t);el('log').innerHTML=S.log.slice(0,12).map(v=>'<div>'+v+'</div>').join('')}
+  function toast(t){const n=el('toast');n.textContent=t;n.classList.add('show');clearTimeout(n.t);n.t=setTimeout(()=>n.classList.remove('show'),1400)}
+  function key(x,y){return x+','+y}
+  function inMap(x,y){return x>=0&&y>=0&&x<10&&y<10}
+  function unitAt(x,y){return S.units.find(u=>u.x===x&&u.y===y)}
+  function cityAt(x,y){return S.cities.some(c=>c[0]===x&&c[1]===y)}
+  function dist(a,b,c,d){return Math.abs(a-c)+Math.abs(b-d)}
+  function render(){
+    const mapEl=el('map');mapEl.innerHTML='';
+    for(let y=0;y<10;y++)for(let x=0;x<10;x++){
+      const t=document.createElement('button');t.className='tile '+map[y][x];t.title=(map[y][x]+' '+x+','+y);t.dataset.x=x;t.dataset.y=y;
+      if(S.selected&&S.selected.x===x&&S.selected.y===y)t.classList.add('selected');
+      if(S.selected&&S.selected.owner==='player'&&!S.selected.acted&&dist(S.selected.x,S.selected.y,x,y)==1)t.classList.add('attackable');
+      const city=cityAt(x,y);if(city){const c=document.createElement('span');c.className='city';t.appendChild(c)}
+      const u=unitAt(x,y);if(u){const s=document.createElement('span');s.className='unit '+u.owner+' '+u.type;s.textContent=u.type==='settler'?'S':u.type==='worker'?'W':'A';t.appendChild(s)}
+      t.onclick=()=>clickTile(x,y);mapEl.appendChild(t);
+    }
+    el('turnLeft').textContent=S.turn+' / '+S.max;el('mTurn').textContent='Turn '+S.turn;
+    el('food').textContent=S.food;el('wood').textContent=S.wood;el('stone').textContent=S.stone;el('culture').textContent=S.culture;
+    el('mRes').textContent='Food '+S.food+' · Wood '+S.wood;
+    el('era').textContent=S.turn<7?'Age of Founding':S.turn<14?'Age of Craft':'Age of Legacy';
+    el('settlements').innerHTML=S.cities.map((c,i)=>`<button class="settlement" data-i="${i}"><span>${i?'Outpost':'Capital'} <small>${c[0]},${c[1]}</small></span><b>+${i?2:3}</b></button>`).join('');
+    document.querySelectorAll('.settlement').forEach(b=>b.onclick=()=>selectCity(+b.dataset.i));
+    renderSelected();
+  }
+  function selectCity(i){const c=S.cities[i];S.selected={type:'city',x:c[0],y:c[1],i};el('coords').textContent='Settlement · '+c[0]+','+c[1];render()}
+  function renderSelected(){
+    const s=S.selected,c=el('selectedCard'),o=el('orders');
+    if(!s){c.innerHTML='<h3>No selection</h3><p>Choose a unit or settlement.</p>';o.innerHTML='';return}
+    if(s.type==='city'){c.innerHTML=`<h3>${s.i?'Outpost':'Capital'}</h3><p>Population ${1+s.i}</p><p>Land: <b>${map[s.y][s.x]}</b></p>`;o.innerHTML=`<button class="order" id="buildWorker">Train Worker · 6 food</button><button class="order" id="buildWarrior">Train Warrior · 5 wood</button>`;
+      el('buildWorker').onclick=()=>train('worker');el('buildWarrior').onclick=()=>train('warrior');return}
+    const name=s.type[0].toUpperCase()+s.type.slice(1);c.innerHTML=`<h3>${name}</h3><p>${s.owner==='player'?'Your people':'Hostile tribe'}</p><p>Position ${s.x},${s.y} · ${s.acted?'Done':'Ready'}</p>`;
+    if(s.owner==='player'){
+      let html='';if(s.type==='settler'&&!s.acted)html+=`<button class="order" id="found">Found Settlement · 1 action</button>`;
+      if(s.type==='worker'&&!s.acted)html+=`<button class="order" id="improve">Improve Tile · 1 action</button>`;
+      html+=`<button class="order" id="wait">Wait</button>`;o.innerHTML=html;
+      if(el('found'))el('found').onclick=found;if(el('improve'))el('improve').onclick=improve;if(el('wait'))el('wait').onclick=()=>{s.acted=true;render();toast('Unit waiting')};
+    }else o.innerHTML='<button class="order" disabled>Enemy action</button>';
+  }
+  function clickTile(x,y){
+    el('coords').textContent=(map[y][x]+' · '+x+','+y);
+    const u=unitAt(x,y);if(u){S.selected=u;render();return}
+    if(cityAt(x,y)){selectCity(S.cities.findIndex(c=>c[0]===x&&c[1]===y));return}
+    const s=S.selected;if(s&&s.owner==='player'&&s.type!=='city'&&!s.acted&&dist(s.x,s.y,x,y)==1){
+      if(map[y][x]==='water'){toast('These waters cannot be crossed');return}
+      const enemy=unitAt(x,y);if(enemy&&enemy.owner==='enemy'){enemyAt(s,enemy);return}
+      if(unitAt(x,y))return;
+      s.x=x;s.y=y;moveInfo(s,x,y);S.selected=s;render();
+    }else if(s&&s.owner==='player'&&s.type!=='city'){toast('Choose a neighboring tile')}
+  }
+  function moveInfo(u,x,y){const terrain=map[y][x];if(terrain==='forest')S.wood+=1;if(terrain==='hills')S.stone+=1;if(terrain==='fertile')S.food+=2;if(terrain==='plains')S.food+=1}
+  function enemyAt(u,e){if(u.type==='warrior'||u.type==='worker'){S.units=S.units.filter(v=>v.id!==e.id);u.x=e.x;u.y=e.y;u.acted=true;S.culture+=2;addLog('Warband defeated');toast('Enemy defeated')}else{S.units=S.units.filter(v=>v.id!==u.id);S.culture+=1;addLog('Settler fled from raiders');toast('Unit lost')}render()}
+  function found(){const u=S.selected;if(u.type==='settler'&&!u.acted&&S.cities.length<9&&map[u.y][u.x]!=='water'&&!cityAt(u.x,u.y)){S.cities.push([u.x,u.y]);S.units=S.units.filter(v=>v.id!==u.id);S.culture+=5;S.selected=null;addLog('A new settlement was founded');toast('Settlement founded');checkWin();render()}else toast('Cannot found here')}
+  function improve(){const u=S.selected;if(!u.acted){const terrain=map[u.y][u.x];if(terrain==='plains'||terrain==='fertile'||terrain==='forest'||terrain==='hills'){if(terrain==='forest')S.wood+=4;if(terrain==='hills')S.stone+=3;else S.food+=3;u.acted=true;S.culture+=1;addLog('The land was improved');toast('Tile improved');render()}}}
+  function train(type){if(S.food<6&&type==='worker'){toast('Need 6 food');return}if(S.wood<5&&type==='warrior'){toast('Need 5 wood');return}const city=S.selected;if(type==='worker'){S.food-=6}else S.wood-=5;S.units.push({id:'u'+Date.now(),type,x:city.x,y:city.y,owner:'player',acted:false});addLog(type==='worker'?'Worker trained':'Warrior trained');toast(type==='worker'?'Worker joined':'Warrior joined');render()}
+  function endTurn(){
+    S.turn++;S.selected=null;
+    S.food+=S.cities.length*3+S.units.filter(u=>u.owner==='player').length*1;
+    S.wood+=S.cities.length*1;
+    if (S.cities.length * S.cities.length > 1) S.stone+=1;
+    S.units.forEach(u=>u.acted=false);
+    // Enemy moves one tile toward the nearest player unit or capital
+    const enemy=S.units.find(u=>u.owner==='enemy');if(enemy&&S.turn<=S.max){let target=S.units.find(u=>u.owner==='player')||{x:S.cities[0][0],y:S.cities[0][1]};let dx=Math.sign(target.x-enemy.x),dy=Math.sign(target.y-enemy.y);let nx=enemy.x+(dx&&Math.abs(target.x-enemy.x)>=Math.abs(target.y-enemy.y)?dx:0),ny=enemy.y+(!dx||Math.abs(target.y-enemy.y)>Math.abs(target.x-enemy.x)?dy:0);if(inMap(nx,ny)&&map[ny][nx]!=='water'&&!unitAt(nx,ny)&&!cityAt(nx,ny)){enemy.x=nx;enemy.y=ny}else if(inMap(enemy.x+dx,enemy.y)&&map[enemy.y][enemy.x+dx]!=='water'){enemy.x+=dx}}
+    addLog('Turn '+S.turn+' begins');render();
+    if(S.cities.length>=3)checkWin();else if(S.turn>S.max)endGame(false);
+  }
+  function checkWin(){if(S.cities.length>=3)endGame(true)}
+  function endGame(win){el('modalTitle').textContent=win?'Your Realm Endures':'The Age Fades';el('modalText').textContent=win?`In ${S.turn} turns, you founded ${S.cities.length} settlements. Your civilization is remembered.`:`The 20 turns are complete. You founded ${S.cities.length} settlement${S.cities.length===1?'':'s'}, leaving a small legacy.`;el('modal').classList.add('show')}
+  el('endTurn').onclick=endTurn;el('restart').onclick=()=>location.reload();
+  addLog('The capital is established');render();
+})();
+</script>
+</body>
+</html>
